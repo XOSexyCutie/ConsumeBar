@@ -5,6 +5,7 @@
 ## Version: 1.0.0
 ## IconTexture: Interface\Icons\INV_Potion_32
 ## X-License: MIT
+## X-Curse-Project-ID: 1851606
 ## X-Category: Combat
 ## SavedVariables: ConsumeBarDB
 ## SavedVariablesPerCharacter: ConsumeBarCharDB
