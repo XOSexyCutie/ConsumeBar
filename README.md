@@ -22,6 +22,7 @@ Each slot is one buff, with its items listed best first. Clicking uses the best 
 - **One flask.** Every list has a Flask slot. The Mount Hyjal flasks aren't in the game yet, so the lists use the old-world flasks (Flask of the Titans at least).
 - **Food, Dragonbreath Chili and drinks:** one Well Fed buff, with Chili and the stamina or spirit drinks on top.
 - **One Blasted Lands buff** (R.O.I.D.S., Ground Scorpok Assay, Cerebral Cortex Compound, ...).
+- **Battle Shout** for warriors: click casts your highest rank.
 - **Weapons:** sharpening stones and weightstones, wizard and mana oils, Shadow Oil for Ret and Enhancement, poisons for rogues, firestones for warlocks and imbue scrolls for mages.
 
 | Class | Roles (first one is the default) |

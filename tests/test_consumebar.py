@@ -41,6 +41,11 @@ C_UnitAuras = { GetAuraDataByIndex = function(unit, i)
 end }
 function GetWeaponEnchantInfo() return unpack(weapon) end
 function GetInventoryItemID(unit, slot) if slot == 17 then return ohItem end end
+known = {}
+C_Spell = { GetSpellInfo = function(id)
+  if id == 6673 or id == 25289 or id == 11551 then return { name = "Battle Shout", iconID = 132333 } end
+end }
+function IsPlayerSpell(id) return known[id] or false end
 function GetCursorInfo() if cursor then return "item", cursor end end
 function ClearCursor() cursor = nil end
 SlashCmdList = {}
@@ -160,7 +165,7 @@ class Defaults(unittest.TestCase):
                 for s in slots.values():
                     self.assertFalse(set(s['items'].values()) & {274273, 274274, 274275, 274276}, 'Hyjal flask')
                 for s in slots.values():
-                    self.assertIn(s.kind, ('buff', 'food', 'mh', 'oh'))
+                    self.assertIn(s.kind, ('buff', 'food', 'mh', 'oh', 'spell'))
                     for item in s['items'].values():
                         self.assertIsNotNone(ns.ITEMS[item], f'{cls}/{role}: item {item} missing from ITEMS')
 
@@ -190,6 +195,28 @@ class Bar(unittest.TestCase):
         sim.set_auras((17538, 'Elixir of the Mongoose', 1000 + 1500))
         self.assertEqual(b.icon.alpha, 1)
         self.assertEqual(b.time.text, '25m')
+
+    def test_battle_shout(self):
+        sim = Sim('WARRIOR')
+        b = sim.button('Battle Shout')
+        self.assertEqual(sim.slots()[0], ('Battle Shout', 'spell'))
+        self.assertIsNone(b.attrs['type'])                  # not learned yet
+        self.assertEqual(b.icon.alpha, 0.15)
+        sim.g.known[6673] = True
+        sim.g.known[25289] = True
+        sim.fire('SPELLS_CHANGED')
+        self.assertEqual(b.attrs['macrotext'], '/cast [nomod:ctrl] Battle Shout')
+        self.assertEqual(b.icon.texture, 132333)
+        self.assertEqual(b.icon.alpha, 0.5)
+        sim.set_auras((99999, 'Battle Shout', 1000 + 100))   # someone's shout, any rank
+        self.assertEqual(b.icon.alpha, 1)
+        self.assertEqual(b.time.text, '1m')
+        sim.set_auras((25289, 'Battle Shout', 1000 + 20))
+        self.assertEqual(b.time.text, '20s')
+        sim.click(b)                                         # no learning for spells
+        self.assertIsNone(sim.ns.S.pending)
+        sim.g.SlashCmdList.CONSUMEBAR('list')
+        self.assertIn('Battle Shout (known)', ' '.join(sim.g.printed.values()))
 
     def test_buff_found_by_name_with_other_id(self):
         sim = Sim('WARRIOR', bags={12451: 1})
@@ -287,7 +314,7 @@ class Editing(unittest.TestCase):
         sim = Sim('WARRIOR')
         sim.g.ctrl = True
         sim.click(sim.button('Strength'))
-        self.assertEqual(sim.slots()[0][0], 'Strength')
+        self.assertEqual([l for l, _ in sim.slots()[:3]], ['Battle Shout', 'Strength', 'Flask'])
 
     def test_drop_item_adds_slot(self):
         sim = Sim('WARRIOR', bags={777: 1})
@@ -309,9 +336,15 @@ class Editing(unittest.TestCase):
 
     def test_old_default_list_refreshes_but_edits_stay(self):
         old = {'role': 'melee', 'listVersion': 1, 'slots': {1: {'label': 'Old', 'kind': 'buff', 'items': {1: 13452}}}}
-        self.assertEqual(Sim('WARRIOR', char_db=old).slots()[0][0], 'Flask')
+        self.assertEqual(Sim('WARRIOR', char_db=old).slots()[:2], [('Battle Shout', 'spell'), ('Flask', 'buff')])
         old['edited'] = True
-        self.assertEqual(Sim('WARRIOR', char_db=old).slots(), [('Old', 'buff')])
+        sim = Sim('WARRIOR', char_db=old)                     # edits stay, Battle Shout added in front once
+        self.assertEqual(sim.slots(), [('Battle Shout', 'spell'), ('Old', 'buff')])
+        sim.g.ctrl = True
+        sim.click(sim.button('Battle Shout'), 'RightButton')  # removed: doesn't come back
+        again = Sim('WARRIOR', char_db=to_py(sim.g.ConsumeBarCharDB))
+        self.assertEqual(again.slots(), [('Old', 'buff')])
+        self.assertNotIn('Battle Shout', [l for l, _ in Sim('ROGUE').slots()])
 
     def test_slash_help_and_list(self):
         sim = Sim('HUNTER', bags={13452: 2})

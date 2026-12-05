@@ -122,8 +122,11 @@ ns.IGNORE_BUFFS = {
 -- The Mount Hyjal flasks (Flask of Natural Accuracy/Aggression/Precision/Swiftness) aren't in the
 -- game yet, so no default list has them. The old-world flasks are in: every role has a Flask slot,
 -- with Flask of the Titans at least as the fallback.
--- kind: "buff" (an aura), "food" (any Well Fed counts), "mh"/"oh" (temporary weapon enchant).
+-- kind: "buff" (an aura), "food" (any Well Fed counts), "mh"/"oh" (temporary weapon enchant),
+-- "spell" (a buff you cast yourself: spells = its rank IDs, lowest first; clicking casts the top rank).
 local T = {
+    battle_shout = { label = "Battle Shout", kind = "spell", items = {}, warnSec = 30,
+                     spells = { 6673, 5242, 6192, 11549, 11550, 11551, 25289 } },
     flask_melee  = { label = "Flask", items = { 13510 } },
     flask_caster = { label = "Flask", items = { 13512, 13510 } },
     flask_hybrid = { label = "Flask", items = { 13512, 13510 } },
@@ -171,7 +174,7 @@ local T = {
 }
 ns.TEMPLATES = T
 -- bump when the default lists change: characters that never edited their list get the new one
-ns.LIST_VERSION = 2
+ns.LIST_VERSION = 3
 
 ns.ROLES = {
     melee  = { "flask_melee", "strength", "agility", "ap", "physical", "blasted_str", "food_melee", "rum",
@@ -202,6 +205,11 @@ ns.CLASS_ROLES = {
     SHAMAN  = { "healer", "caster", "hybrid" },
 }
 
+-- per-class slots put in front of every role's list (self-buffs you cast)
+ns.CLASS_EXTRA = {
+    WARRIOR = { "battle_shout" },
+}
+
 -- per-class swaps: which template fills a role's slot (false = leave the slot out)
 local SWAP = {
     ROGUE   = { mh_melee = "poison_mh", oh_melee = "poison_oh" },
@@ -225,7 +233,10 @@ end
 function ns.DefaultSlots(class, role)
     local out = {}
     local swap = SWAP[class] or {}
-    for _, key in ipairs(ns.ROLES[role] or {}) do
+    local keys = {}
+    for _, key in ipairs(ns.CLASS_EXTRA[class] or {}) do keys[#keys + 1] = key end
+    for _, key in ipairs(ns.ROLES[role] or {}) do keys[#keys + 1] = key end
+    for _, key in ipairs(keys) do
         local use = swap[key]
         if use == nil then use = key end
         if use and T[use] then

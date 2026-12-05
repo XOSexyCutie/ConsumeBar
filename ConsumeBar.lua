@@ -47,6 +47,20 @@ local function setupDB()
     if not CDB.slots then
         CDB.slots = ns.DefaultSlots(playerClass(), CDB.role)
         CDB.listVersion = ns.LIST_VERSION
+    elseif CDB.listVersion ~= ns.LIST_VERSION then
+        -- an edited list from an older version: keep it, but put new class self-buffs in front once
+        local have = {}
+        for _, slot in ipairs(CDB.slots) do have[slot.key or ""] = true end
+        local extra = ns.CLASS_EXTRA[playerClass()] or {}
+        for n = #extra, 1, -1 do
+            local key = extra[n]
+            if not have[key] then
+                for _, s in ipairs(ns.DefaultSlots(playerClass(), CDB.role)) do
+                    if s.key == key then table.insert(CDB.slots, 1, s) break end
+                end
+            end
+        end
+        CDB.listVersion = ns.LIST_VERSION
     end
     S.slots = CDB.slots
 end
@@ -119,6 +133,42 @@ local function offhandIsWeapon()
     return classID == nil or classID == 2          -- 2 = Weapon
 end
 
+------------------------------------------------------------------ spells
+-- name, icon of a spell ID
+local function spellInfo(id)
+    if C_Spell and C_Spell.GetSpellInfo then
+        local ok, info = pcall(C_Spell.GetSpellInfo, id)
+        if ok and type(info) == "table" then return info.name, info.iconID end
+    end
+    if GetSpellInfo then
+        local ok, name, _, icon = pcall(GetSpellInfo, id)
+        if ok then return name, icon end
+    end
+end
+
+local function knows(id)
+    for _, fn in ipairs({ IsPlayerSpell or false, IsSpellKnown or false }) do
+        if fn then
+            local ok, yes = pcall(fn, id)
+            if ok and yes and not secret(yes) then return true end
+        end
+    end
+    return false
+end
+
+-- the highest rank of a spell slot you know, or nil
+local function bestSpell(slot)
+    local list = slot.spells or {}
+    for n = #list, 1, -1 do
+        if knows(list[n]) then return list[n] end
+    end
+end
+
+local function spellSlotName(slot)
+    local first = slot.spells and slot.spells[1]
+    return (first and spellInfo(first)) or slot.label
+end
+
 ------------------------------------------------------------------ buffs
 -- Your buffs, or nil when the game hides them (combat).
 local function scanAuras()
@@ -154,6 +204,14 @@ local function weaponState()
 end
 
 local function findBuff(slot, auras)
+    if slot.kind == "spell" then
+        local ids, name = {}, spellSlotName(slot)
+        for _, id in ipairs(slot.spells or {}) do ids[id] = true end
+        for _, a in ipairs(auras) do
+            if ids[a.id] or (a.name and a.name == name) then return a end
+        end
+        return nil
+    end
     for _, id in ipairs(slot.items) do
         local ids, names = buffKeys(id)
         for _, a in ipairs(auras) do
@@ -221,10 +279,15 @@ end
 local function paint(i)
     local b, slot, st = S.buttons[i], S.slots[i], S.state[i] or {}
     if not b or not slot then return end
-    local have = b.item and itemCount(b.item) > 0
+    local have = (b.spell and true) or (b.item and itemCount(b.item) > 0)
     local total = 0
     for _, id in ipairs(slot.items) do total = total + itemCount(id) end
-    local icon = itemIcon(b.item or slot.items[1] or 0) or QUESTION
+    local icon
+    if slot.kind == "spell" then
+        icon = select(2, spellInfo(b.spell or (slot.spells or {})[1] or 0)) or QUESTION
+    else
+        icon = itemIcon(b.item or slot.items[1] or 0) or QUESTION
+    end
     b.icon:SetTexture(icon)
     b.count:SetText(total > 0 and total or "")
     local left = st.up and st.exp and st.exp > 0 and (st.exp - GetTime()) or nil
@@ -233,7 +296,7 @@ local function paint(i)
     b.count:SetAlpha(a)
     if left and left > 0 then
         b.time:SetText(fmtTime(left))
-        if left < (CDB.warnMin or 5) * 60 then b.time:SetTextColor(1, 0.6, 0.1) else b.time:SetTextColor(1, 1, 1) end
+        if left < (slot.warnSec or (CDB.warnMin or 5) * 60) then b.time:SetTextColor(1, 0.6, 0.1) else b.time:SetTextColor(1, 1, 1) end
     else
         b.time:SetText(st.up and "" or (st.known and "" or "?"))
     end
@@ -246,7 +309,11 @@ end
 ------------------------------------------------------------------ the bar
 local bar, handle, plus, tip
 
-local function macroFor(slot, item)
+local function macroFor(slot, item, spell)
+    if slot.kind == "spell" then
+        local name = spell and spellInfo(spell)
+        return name and ("/cast [nomod:ctrl] " .. name) or nil
+    end
     if not item then return nil end
     local text = "/use [nomod:ctrl] item:" .. item
     if slot.kind == "mh" then text = text .. "\n/use [nomod:ctrl] 16" end
@@ -270,6 +337,14 @@ local function showTip(b)
         GameTooltip:AddLine(left and left > 0 and ("Up, " .. fmtTime(left) .. " left") or "Up", 0.3, 1, 0.3)
     else
         GameTooltip:AddLine(st.known and "Missing" or "Unknown (in combat)", 1, 0.3, 0.3)
+    end
+    if slot.kind == "spell" then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(b.spell and ("Click: cast " .. spellSlotName(slot)) or "You don't know this spell",
+            0.6, 0.8, 1)
+        GameTooltip:AddLine("Ctrl-left-click: move left   Ctrl-right-click: remove", 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+        return
     end
     for _, id in ipairs(slot.items) do
         local n = itemCount(id)
@@ -329,7 +404,7 @@ local function wanted(slot, i)
     if slot.kind == "oh" and not offhandIsWeapon() then return false end
     if CDB.hideEmpty then
         local st = S.state[i]
-        if not (st and st.up) and not bestItem(slot) then return false end
+        if not (st and st.up) and not bestItem(slot) and not bestSpell(slot) then return false end
     end
     return true
 end
@@ -358,7 +433,8 @@ function layout()
         S.buttons[i] = b
         b.index = i
         b.item = bestItem(slot)
-        local m = macroFor(slot, b.item)
+        b.spell = slot.kind == "spell" and bestSpell(slot) or nil
+        local m = macroFor(slot, b.item, b.spell)
         b:SetAttribute("type", m and "macro" or nil)
         b:SetAttribute("macrotext", m)
         if wanted(slot, i) then
@@ -376,7 +452,7 @@ function layout()
         b:Hide()
         b:SetAttribute("type", nil)
         b:SetAttribute("macrotext", nil)
-        b.item = nil
+        b.item, b.spell = nil, nil
     end
     bar:SetSize(math.max(SIZE, x - GAP), SIZE)
     bar:SetScale(CDB.scale or 1)
@@ -534,7 +610,9 @@ local function slash(msg)
     elseif cmd == "kind" then
         local n, k = rest:match("^(%d+)%s+(%a+)$")
         n = tonumber(n)
-        if n and S.slots[n] and (k == "buff" or k == "food" or k == "mh" or k == "oh") then
+        if n and S.slots[n] and S.slots[n].kind == "spell" then
+            say("slot " .. n .. " is a spell; its kind can't change.")
+        elseif n and S.slots[n] and (k == "buff" or k == "food" or k == "mh" or k == "oh") then
             CDB.edited = true
             S.slots[n].kind = k
             layout()
@@ -544,6 +622,9 @@ local function slash(msg)
         say("role " .. CDB.role .. ":")
         for i, slot in ipairs(S.slots) do
             local names = {}
+            if slot.kind == "spell" then
+                names[1] = spellSlotName(slot) .. (bestSpell(slot) and " (known)" or " (not known)")
+            end
             for _, id in ipairs(slot.items) do names[#names + 1] = itemName(id) .. " x" .. itemCount(id) end
             print(string.format("  %d. %s [%s]: %s", i, slot.label or "?", slot.kind, table.concat(names, ", ")))
         end
@@ -614,6 +695,7 @@ reg("GET_ITEM_INFO_RECEIVED")
 reg("GROUP_ROSTER_UPDATE")
 reg("ZONE_CHANGED_NEW_AREA")
 reg("CURSOR_CHANGED")
+reg("SPELLS_CHANGED")
 
 SLASH_CONSUMEBAR1 = "/cbar"
 SLASH_CONSUMEBAR2 = "/consumebar"
