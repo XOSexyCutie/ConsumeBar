@@ -1,6 +1,6 @@
 # ConsumeBar Changelog
 
-## Unreleased
+## 1.0.1
 
 - Warriors get a Battle Shout slot at the front of every list: click casts your highest rank, the timer shows anyone's Battle Shout on you and turns orange in the last 30 seconds. Characters with an edited list get it added once (Ctrl-right-click removes it for good).
 
