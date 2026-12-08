@@ -2,8 +2,9 @@
 
 ## 1.0.2
 
-- Warrior tanks get their own list: the warrior melee list with Clam Linguine first for food, a Dragonbreath Chili slot, an Armor slot (Elixir of the Phalanx, then Greater Defense) and no Bogling Root.
-- Melee DPS lists (warrior melee, rogue and cat druid) get a Dragonbreath Chili slot after food. Characters who never edited their list get it on login; anyone else can load it with `/cbar role tank`.
+- Warrior tanks get their own list: the warrior melee list with Clam Linguine first for food, a Dragonbreath Chili slot, an Armor slot (Elixir of the Phalanx, then Greater Defense) and no Bogling Root. Load it with `/cbar role tank`.
+- Melee DPS lists (warrior melee, rogue and cat druid) get a Dragonbreath Chili slot after food.
+- Characters who never edited their list get the new defaults on login; anyone else can reload theirs with `/cbar reset` (this replaces your edits).
 
 ## 1.0.1
 
