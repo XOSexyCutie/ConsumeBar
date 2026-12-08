@@ -181,6 +181,22 @@ class Defaults(unittest.TestCase):
         self.assertIn(('Fire/Frost power', 'buff'), mage.slots())
 
 
+    def test_warrior_tank_list(self):
+        ns = Sim('WARRIOR').ns
+        tank = {x.label: [i for i in x['items'].values()] for x in ns.DefaultSlots('WARRIOR', 'tank').values()}
+        melee = {x.label for x in ns.DefaultSlots('WARRIOR', 'melee').values()}
+        self.assertEqual(tank['Food'][0], 250081)                        # Clam Linguine first
+        self.assertEqual(tank['Dragonbreath Chili'], [12217])
+        self.assertEqual(tank['Armor'][0], 250329)                       # Elixir of the Phalanx
+        self.assertNotIn(5206, [i for items in tank.values() for i in items])   # no Bogling Root
+        self.assertIn('Battle Shout', tank)
+        self.assertTrue(melee - {'Physical damage'} <= set(tank))        # everything the melee list has
+        for cls, role in (('WARRIOR', 'melee'), ('ROGUE', 'agile')):
+            self.assertIn('Dragonbreath Chili', {x.label for x in ns.DefaultSlots(cls, role).values()})
+        druid = {x.label for x in ns.DefaultSlots('DRUID', 'tank').values()}
+        self.assertIn('Health', druid)                                   # other tanks keep the shared list
+
+
 class Bar(unittest.TestCase):
     def test_states_and_click_macro(self):
         sim = Sim('WARRIOR', bags={13452: 3, 12404: 5})

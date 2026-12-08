@@ -136,6 +136,8 @@ local T = {
     agility      = { label = "Agility", items = { 13452, 9187, 250350, 250328 } },
     ap           = { label = "Attack power", items = { 12460, 12820, 246948 } },
     physical     = { label = "Physical damage", items = { 247755, 5206 } },
+    physical_wartank = { label = "Physical damage", items = { 247755 } },
+    armor_wartank    = { label = "Armor", items = { 250329, 13445 } },
     spell        = { label = "Spell power", items = { 13454, 9155, 250342 } },
     int          = { label = "Intellect", items = { 250337, 9179 } },
     spirit       = { label = "Spirit", items = { 250338, 250348, 250347, 13447 } },
@@ -152,6 +154,7 @@ local T = {
     food_melee   = { label = "Food", kind = "food", items = { 250072, 20452, 250071, 13928, 13810 } },
     food_hybrid  = { label = "Food", kind = "food", items = { 13933, 13935, 250072, 13928 } },
     food_tank    = { label = "Food", kind = "food", items = { 286152, 250081, 250068, 250070, 250071 } },
+    food_wartank = { label = "Food", kind = "food", items = { 250081, 250072, 20452, 250071, 13928, 13810 } },
     food_caster  = { label = "Food", kind = "food", items = { 13933, 13935, 18254 } },
     food_healer  = { label = "Food", kind = "food", items = { 13931, 13933, 13935 } },
     chili        = { label = "Dragonbreath Chili", items = { 12217 } },
@@ -174,14 +177,14 @@ local T = {
 }
 ns.TEMPLATES = T
 -- bump when the default lists change: characters that never edited their list get the new one
-ns.LIST_VERSION = 3
+ns.LIST_VERSION = 5
 
 ns.ROLES = {
-    melee  = { "flask_melee", "strength", "agility", "ap", "physical", "blasted_str", "food_melee", "rum",
+    melee  = { "flask_melee", "strength", "agility", "ap", "physical", "blasted_str", "food_melee", "chili", "rum",
                "mh_melee", "oh_melee" },
     hybrid = { "flask_hybrid", "strength", "agility", "spell", "school", "ap", "mana", "blasted_str",
                "food_hybrid", "chili", "rum", "mh_hybrid" },
-    agile  = { "flask_melee", "agility", "strength", "ap", "blasted_agi", "food_melee", "rum", "mh_melee", "oh_melee" },
+    agile  = { "flask_melee", "agility", "strength", "ap", "blasted_agi", "food_melee", "chili", "rum", "mh_melee", "oh_melee" },
     hunter = { "flask_melee", "agility", "ap", "int", "mana", "health", "blasted_agi", "food_melee", "chili", "rum" },
     tank   = { "flask_tank", "health", "armor", "strength", "agility", "ap", "arthas", "blasted_tank", "food_tank",
                "rum", "mh_melee", "oh_melee" },
@@ -191,6 +194,16 @@ ns.ROLES = {
                "mh_healer" },
 }
 ns.ROLE_NAMES = { "melee", "hybrid", "agile", "hunter", "tank", "caster", "healer" }
+
+-- a class's own list for a role, used instead of ns.ROLES[role]
+ns.CLASS_ROLE_LISTS = {
+    -- warrior tank (the user's list, 2026-12-08): the warrior melee list without Bogling Root,
+    -- plus Clam Linguine, Dragonbreath Chili and Elixir of the Phalanx
+    WARRIOR = {
+        tank = { "flask_melee", "strength", "agility", "ap", "physical_wartank", "armor_wartank", "blasted_str",
+                 "food_wartank", "chili", "rum", "mh_melee", "oh_melee" },
+    },
+}
 
 -- roles each class can pick (first = default)
 ns.CLASS_ROLES = {
@@ -235,7 +248,8 @@ function ns.DefaultSlots(class, role)
     local swap = SWAP[class] or {}
     local keys = {}
     for _, key in ipairs(ns.CLASS_EXTRA[class] or {}) do keys[#keys + 1] = key end
-    for _, key in ipairs(ns.ROLES[role] or {}) do keys[#keys + 1] = key end
+    local own = ns.CLASS_ROLE_LISTS[class]
+    for _, key in ipairs((own and own[role]) or ns.ROLES[role] or {}) do keys[#keys + 1] = key end
     for _, key in ipairs(keys) do
         local use = swap[key]
         if use == nil then use = key end
