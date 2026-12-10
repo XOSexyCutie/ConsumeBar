@@ -301,16 +301,78 @@ class Editing(unittest.TestCase):
         sim.set_auras((1, 'Battle Shout', 1100, 'a'))
         sim.click(b)
         sim.g.now = 1002
+        sim.g.bags[12460] = 1
         sim.set_auras((1, 'Battle Shout', 1100, 'a'), (424242, 'Mighty Juju', 2800, 'b'))
         learned = sim.g.ConsumeBarDB.learned[12460]
         self.assertEqual(learned[424242], 'Mighty Juju')
         self.assertEqual(b.icon.alpha, 1)
+
+    def test_buff_before_bag_update_still_learned(self):
+        sim = Sim('WARRIOR', bags={12460: 2})
+        b = sim.button('Attack power')
+        sim.click(b)
+        sim.g.now = 1001
+        sim.set_auras((424242, 'Mighty Juju', 2800, 'b'))       # buff first, bag count not down yet
+        self.assertIsNone(sim.g.ConsumeBarDB.learned[12460])
+        sim.g.bags[12460] = 1
+        sim.fire('BAG_UPDATE_DELAYED')
+        self.assertEqual(sim.g.ConsumeBarDB.learned[12460][424242], 'Mighty Juju')
+
+    def test_failed_click_learns_nothing(self):
+        # click on the global cooldown: the item isn't used, but a proc lands right then
+        sim = Sim('WARRIOR', bags={12460: 2})
+        b = sim.button('Attack power')
+        sim.click(b)
+        sim.g.now = 1001
+        sim.set_auras((12968, 'Flurry', 1016, 'p'), (2687, 'Bloodrage', 1011, 'q'),
+                      (25289, 'Battle Shout', 1121, 'r'), (999001, 'Some Long Buff', 4600, 's'))
+        sim.fire('BAG_UPDATE_DELAYED')
+        self.assertIsNone(sim.g.ConsumeBarDB.learned[12460])
+        self.assertEqual(b.icon.alpha, 0.5)
+        self.assertEqual(b.time.text, '')
+
+    def test_used_item_skips_procs_and_other_slots_buffs(self):
+        sim = Sim('WARRIOR', bags={12460: 2, 9187: 1})
+        b = sim.button('Attack power')
+        sim.click(b)
+        sim.g.now = 1001
+        sim.g.bags[12460] = 1
+        sim.set_auras((12968, 'Flurry', 1016, 'p'),              # short proc
+                      (25289, 'Battle Shout', 1121, 'r'),        # Battle Shout slot's buff
+                      (11334, 'Greater Agility', 4600, 'g'))     # the agility slot's buff
+        self.assertIsNone(sim.g.ConsumeBarDB.learned[12460])
+        sim.g.now = 1002
+        sim.set_auras((12968, 'Flurry', 1016, 'p'), (25289, 'Battle Shout', 1121, 'r'),
+                      (11334, 'Greater Agility', 4600, 'g'), (424242, 'Mighty Juju', 2800, 'b'))
+        self.assertEqual(dict(sim.g.ConsumeBarDB.learned[12460]), {424242: 'Mighty Juju'})
+
+    def test_old_learned_buffs_are_wiped(self):
+        sim = Sim('WARRIOR', bags={12460: 2})
+        sim.lua.execute('ConsumeBarDB = { learned = { [12460] = { [12968] = "Flurry" } } }')
+        sim.fire('ADDON_LOADED', 'ConsumeBar')
+        sim.set_auras((12968, 'Flurry', 1016, 'p'))
+        self.assertIsNone(sim.g.ConsumeBarDB.learned[12460])
+        self.assertEqual(sim.g.ConsumeBarDB.learnedVersion, 2)
+        self.assertEqual(sim.button('Attack power').icon.alpha, 0.5)
+
+    def test_buff_running_out_in_combat_fades(self):
+        sim = Sim('WARRIOR', bags={12460: 2})
+        b = sim.button('Attack power')
+        sim.set_auras((16329, 'Juju Might', 1030, 'j'))
+        self.assertEqual(b.icon.alpha, 1)
+        sim.g.combat = True
+        sim.g.secretAuras = True
+        sim.g.now = 1031
+        sim.fire('UNIT_AURA', 'player')
+        self.assertEqual(b.icon.alpha, 0.5)
+        self.assertEqual(b.time.text, '')
 
     def test_food_learns_well_fed_not_eating(self):
         sim = Sim('WARRIOR', bags={250072: 2})
         b = sim.button('Food')
         sim.click(b)
         sim.g.now = 1001
+        sim.g.bags[250072] = 1
         sim.set_auras((433, 'Food', 1030, 'eat'))
         sim.g.now = 1012
         sim.set_auras((1248399, 'Swift Strikes', 1012 + 900, 'buff'))

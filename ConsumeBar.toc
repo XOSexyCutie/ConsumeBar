@@ -2,7 +2,7 @@
 ## Title: ConsumeBar
 ## Notes: Consumables tracker for WoW Forever: a clickable bar of your flasks, elixirs, food and weapon oils. Shows what is up, what is missing, and what is in your bags. Every class.
 ## Author: XOSexyCutie
-## Version: 1.0.2
+## Version: 1.0.3
 ## IconTexture: Interface\Icons\INV_Potion_32
 ## X-License: MIT
 ## X-Curse-Project-ID: 1851606

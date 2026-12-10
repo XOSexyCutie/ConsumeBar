@@ -32,6 +32,11 @@ local function setupDB()
     ConsumeBarDB = ConsumeBarDB or {}
     DB = ConsumeBarDB
     DB.learned = DB.learned or {}            -- [itemID] = { [buffSpellID] = buff name }
+    if (DB.learnedVersion or 1) < 2 then
+        -- 1.0.2 and older learned from clicks that never used the item (global cooldown):
+        -- procs and shouts got saved as consumable buffs. Start over.
+        DB.learned, DB.learnedVersion = {}, 2
+    end
     ConsumeBarCharDB = ConsumeBarCharDB or {}
     CDB = ConsumeBarCharDB
     for k, v in pairs(DEFAULTS) do
@@ -246,21 +251,38 @@ local function refreshState()
 end
 
 ------------------------------------------------------------------ learning
--- After you click a slot, the first new buff that shows up is what that item gives
--- (food: the Well Fed that appears after eating, not the eating buff).
+-- After you click a slot, a new buff that shows up is what that item gives
+-- (food: the Well Fed that appears after eating, not the eating buff). Only when the click
+-- really used the item (one fewer in your bags): a click that fails (global cooldown, out of
+-- range, already eating...) learns nothing, so a proc or shout that lands at the same moment
+-- isn't taken for the consumable. Short buffs (procs, shouts) and buffs another slot already
+-- tracks never count.
+local LEARN_MIN_SEC = 300                  -- every consumable buff on the bar lasts 10 min or more
+
 local function startLearning(slot, itemID)
     if slot.kind ~= "buff" and slot.kind ~= "food" then return end
     local before = {}
     for _, a in ipairs(scanAuras() or {}) do before[a.inst or a.id] = true end
-    S.pending = { item = itemID, t = GetTime(), before = before, window = slot.kind == "food" and 45 or 6 }
+    S.pending = { item = itemID, slot = slot, count = itemCount(itemID), t = GetTime(), before = before,
+                  window = slot.kind == "food" and 45 or 6 }
+end
+
+local function claimedElsewhere(a, own)
+    for _, slot in ipairs(S.slots) do
+        if slot ~= own and findBuff(slot, { a }) then return true end
+    end
+    return false
 end
 
 local function learn(auras)
     local p = S.pending
     if not p or not auras then return end
     if GetTime() - p.t > p.window then S.pending = nil return end
+    if itemCount(p.item) >= p.count then return end          -- not used (yet): keep waiting
+    local now = GetTime()
     for _, a in ipairs(auras) do
-        if not p.before[a.inst or a.id] and a.id and not ns.IGNORE_BUFFS[a.name] then
+        if not p.before[a.inst or a.id] and a.id and not ns.IGNORE_BUFFS[a.name]
+            and a.exp and a.exp - now >= LEARN_MIN_SEC and not claimedElsewhere(a, p.slot) then
             DB.learned[p.item] = DB.learned[p.item] or {}
             DB.learned[p.item][a.id] = a.name or true
             S.pending = nil
@@ -291,14 +313,15 @@ local function paint(i)
     b.icon:SetTexture(icon)
     b.count:SetText(total > 0 and total or "")
     local left = st.up and st.exp and st.exp > 0 and (st.exp - GetTime()) or nil
-    local a = st.up and ALPHA_ON or (have and ALPHA_HAVE or ALPHA_NONE)
+    local up = st.up and not (left and left <= 0)    -- ran out while the game hid buffs (combat)
+    local a = up and ALPHA_ON or (have and ALPHA_HAVE or ALPHA_NONE)
     b.icon:SetAlpha(a)
     b.count:SetAlpha(a)
     if left and left > 0 then
         b.time:SetText(fmtTime(left))
         if left < (slot.warnSec or (CDB.warnMin or 5) * 60) then b.time:SetTextColor(1, 0.6, 0.1) else b.time:SetTextColor(1, 1, 1) end
     else
-        b.time:SetText(st.up and "" or (st.known and "" or "?"))
+        b.time:SetText(up and "" or (st.known and "" or "?"))
     end
 end
 
@@ -332,9 +355,9 @@ local function showTip(b)
     if not slot then return end
     GameTooltip:SetOwner(b, "ANCHOR_BOTTOM")
     GameTooltip:AddLine(slot.label or "Consumable")
-    if st.up then
-        local left = st.exp and st.exp > 0 and st.exp - GetTime()
-        GameTooltip:AddLine(left and left > 0 and ("Up, " .. fmtTime(left) .. " left") or "Up", 0.3, 1, 0.3)
+    local left = st.up and st.exp and st.exp > 0 and st.exp - GetTime()
+    if st.up and not (left and left <= 0) then
+        GameTooltip:AddLine(left and ("Up, " .. fmtTime(left) .. " left") or "Up", 0.3, 1, 0.3)
     else
         GameTooltip:AddLine(st.known and "Missing" or "Unknown (in combat)", 1, 0.3, 0.3)
     end
@@ -672,6 +695,7 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         updatePlus()
     else
         -- bags, gear, group, zone, item data: rebuild (waits for the end of combat if needed)
+        if event == "BAG_UPDATE_DELAYED" and S.pending then learn(scanAuras()) end   -- bag count may drop after the buff shows
         layout()
     end
 end)

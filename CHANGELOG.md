@@ -1,5 +1,10 @@
 # ConsumeBar Changelog
 
+## 1.0.3
+
+- Fixed: clicking a consumable while it couldn't be used (e.g. on the global cooldown) could make ConsumeBar "learn" an unrelated buff that showed up at the same moment (Flurry, Enrage, Battle Shout...) as that consumable's buff. The slot then showed as up, with that buff's timer. It now learns only when the item actually left your bags, ignores short buffs and buffs another slot already tracks, and forgets everything it learned in older versions.
+- Fixed: a buff that runs out during combat now fades instead of staying bright with no timer.
+
 ## 1.0.2
 
 - Warrior tanks get their own list: the warrior melee list with Clam Linguine first for food, a Dragonbreath Chili slot, an Armor slot (Elixir of the Phalanx, then Greater Defense) and no Bogling Root. Load it with `/cbar role tank`.
