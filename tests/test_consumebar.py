@@ -31,6 +31,9 @@ C_Item = {
   GetItemSpell = function(id) return nil end,
   GetItemInfoInstant = function(id) if id == 999 then return id, nil, nil, nil, nil, 4, 0 end
                                     if id == 777 then return id, nil, nil, nil, nil, 0, 5 end
+                                    if id == 1007 then return id, nil, nil, nil, nil, 2, 7 end   -- sword
+                                    if id == 1013 then return id, nil, nil, nil, nil, 2, 13 end  -- fist weapon
+                                    if id == 1004 then return id, nil, nil, nil, nil, 2, 4 end   -- mace
                                     return id, nil, nil, nil, nil, 2, 0 end,
 }
 C_UnitAuras = { GetAuraDataByIndex = function(unit, i)
@@ -40,7 +43,8 @@ C_UnitAuras = { GetAuraDataByIndex = function(unit, i)
   return { spellId = a[1], name = a[2], expirationTime = a[3], auraInstanceID = a[4] or i }
 end }
 function GetWeaponEnchantInfo() return unpack(weapon) end
-function GetInventoryItemID(unit, slot) if slot == 17 then return ohItem end end
+mhItem = nil
+function GetInventoryItemID(unit, slot) if slot == 17 then return ohItem end if slot == 16 then return mhItem end end
 known = {}
 C_Spell = { GetSpellInfo = function(id)
   if id == 6673 or id == 25289 or id == 11551 then return { name = "Battle Shout", iconID = 132333 } end
@@ -264,6 +268,25 @@ class Bar(unittest.TestCase):
         mh = sim.button('Main hand')
         self.assertEqual(mh.icon.alpha, 1)
         self.assertEqual(mh.time.text, '10m')
+
+    def test_stones_follow_each_hands_weapon(self):
+        sim = Sim('WARRIOR', bags={12404: 5, 12643: 5})
+        sim.g.mhItem, sim.g.ohItem = 1007, 1013              # sword main hand, fist off hand
+        sim.fire('PLAYER_EQUIPMENT_CHANGED')
+        self.assertEqual(sim.button('Main hand').item, 12404)   # Dense Sharpening Stone
+        self.assertEqual(sim.button('Off hand').item, 12643)    # Dense Weightstone
+        self.assertIn('item:12643', sim.button('Off hand').attrs['macrotext'])
+        self.assertIn('/use [nomod:ctrl] 17', sim.button('Off hand').attrs['macrotext'])
+        sim.g.mhItem = 1004                                  # mace main hand
+        sim.fire('PLAYER_EQUIPMENT_CHANGED')
+        self.assertEqual(sim.button('Main hand').item, 12643)
+        sim.g.bags[18262] = 1                                # Elemental goes on anything, and is first
+        sim.fire('BAG_UPDATE_DELAYED')
+        self.assertEqual(sim.button('Off hand').item, 18262)
+        sim2 = Sim('WARRIOR', bags={12404: 5})               # only sharpening stones, fist off hand
+        sim2.g.mhItem, sim2.g.ohItem = 1007, 1013
+        sim2.fire('PLAYER_EQUIPMENT_CHANGED')
+        self.assertIsNone(sim2.button('Off hand').item)
 
     def test_warn_color(self):
         sim = Sim('WARRIOR', bags={13452: 1})

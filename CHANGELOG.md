@@ -1,5 +1,9 @@
 # ConsumeBar Changelog
 
+## 1.0.4
+
+- The Main hand and Off hand slots now each pick the stone that fits the weapon in that hand: sharpening stones for swords, axes, daggers and polearms, weightstones for maces, staves and fist weapons. A sword main hand and a fist off hand get Dense Sharpening Stone and Dense Weightstone. Elemental Sharpening Stone fits any weapon and still comes first. The slot tooltip greys out stones that don't fit.
+
 ## 1.0.3
 
 - Fixed: clicking a consumable while it couldn't be used (e.g. on the global cooldown) could make ConsumeBar "learn" an unrelated buff that showed up at the same moment (Flurry, Enrage, Battle Shout...) as that consumable's buff. The slot then showed as up, with that buff's timer. It now learns only when the item actually left your bags, ignores short buffs and buffs another slot already tracks, and forgets everything it learned in older versions.

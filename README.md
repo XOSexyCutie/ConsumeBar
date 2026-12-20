@@ -23,7 +23,7 @@ Each slot is one buff, with its items listed best first. Clicking uses the best 
 - **Food, Dragonbreath Chili and drinks:** one Well Fed buff, with Chili and the stamina or spirit drinks on top.
 - **One Blasted Lands buff** (R.O.I.D.S., Ground Scorpok Assay, Cerebral Cortex Compound, ...).
 - **Battle Shout** for warriors: click casts your highest rank.
-- **Weapons:** sharpening stones and weightstones, wizard and mana oils, Shadow Oil for Ret and Enhancement, poisons for rogues, firestones for warlocks and imbue scrolls for mages.
+- **Weapons:** sharpening stones and weightstones (each hand gets the one its weapon takes: sharpening stones on blades, weightstones on maces, staves and fist weapons), wizard and mana oils, Shadow Oil for Ret and Enhancement, poisons for rogues, firestones for warlocks and imbue scrolls for mages.
 
 | Class | Roles (first one is the default) |
 |---|---|

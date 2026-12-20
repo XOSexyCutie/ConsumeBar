@@ -123,9 +123,43 @@ local function buffKeys(id)
     return ids, names
 end
 
+-- Sharpening stones only go on bladed weapons, weightstones only on blunt ones, so each hand's
+-- slot picks the stone its own weapon takes (sword main hand + fist off hand: Dense Sharpening
+-- Stone in one, Dense Weightstone in the other). Weapon subclass IDs (item class 2).
+local BLADE = { [0] = true, [1] = true, [6] = true, [7] = true, [8] = true, [15] = true } -- axes, polearms, swords, daggers
+local BLUNT = { [4] = true, [5] = true, [10] = true, [13] = true }                      -- maces, staves, fist weapons
+
+local function stoneType(id)
+    local t = ns.STONE_TYPE and ns.STONE_TYPE[id]
+    if t then return t ~= "any" and t or nil end
+    local n = itemName(id)
+    if n:find("Elemental") then return nil end
+    if n:find("Sharpening Stone") then return "blade" end
+    if n:find("Weightstone") then return "blunt" end
+end
+
+local function weaponType(invSlot)
+    local id = GetInventoryItemID and GetInventoryItemID("player", invSlot)
+    local fn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    if not id or not fn then return nil end
+    local classID, subID = select(6, fn(id))
+    if classID ~= 2 then return nil end
+    if BLADE[subID] then return "blade" end
+    if BLUNT[subID] then return "blunt" end
+end
+
+-- false when the item is a stone that can't go on the weapon this slot's hand holds
+local function fitsWeapon(slot, id)
+    if slot.kind ~= "mh" and slot.kind ~= "oh" then return true end
+    local stone = stoneType(id)
+    if not stone then return true end
+    local weapon = weaponType(slot.kind == "mh" and 16 or 17)
+    return weapon == nil or weapon == stone
+end
+
 local function bestItem(slot)
     for _, id in ipairs(slot.items) do
-        if itemCount(id) > 0 then return id end
+        if itemCount(id) > 0 and fitsWeapon(slot, id) then return id end
     end
 end
 
@@ -372,7 +406,10 @@ local function showTip(b)
     for _, id in ipairs(slot.items) do
         local n = itemCount(id)
         local mark = (id == b.item) and "> " or "   "
-        if n > 0 then GameTooltip:AddDoubleLine(mark .. itemName(id), n, 1, 1, 1, 1, 1, 1)
+        if not fitsWeapon(slot, id) then
+            GameTooltip:AddDoubleLine(mark .. itemName(id) .. " (not for this weapon)", n,
+                0.5, 0.5, 0.5, 0.5, 0.5, 0.5)
+        elseif n > 0 then GameTooltip:AddDoubleLine(mark .. itemName(id), n, 1, 1, 1, 1, 1, 1)
         else GameTooltip:AddDoubleLine(mark .. itemName(id), 0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5) end
     end
     GameTooltip:AddLine(" ")

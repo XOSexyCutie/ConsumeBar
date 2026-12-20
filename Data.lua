@@ -176,6 +176,14 @@ local T = {
     school_holy    = { label = "Holy power", items = { 21546 } },
 }
 ns.TEMPLATES = T
+
+-- which weapons a stone goes on: "blade" (axes, swords, daggers, polearms), "blunt" (maces,
+-- staves, fist weapons) or "any". Stones not listed are told apart by name.
+ns.STONE_TYPE = {
+    [18262] = "any",      -- Elemental Sharpening Stone
+    [12404] = "blade",    -- Dense Sharpening Stone
+    [12643] = "blunt",    -- Dense Weightstone
+}
 -- bump when the default lists change: characters that never edited their list get the new one
 ns.LIST_VERSION = 5
 
