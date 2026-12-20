@@ -1,5 +1,9 @@
 # ConsumeBar Changelog
 
+## 1.0.5
+
+- Fixed: the stack count on the Main hand and Off hand slots now counts only the stones that fit that hand's weapon (4 Dense Sharpening Stones and 4 Dense Weightstones with a sword and a fist weapon show 4 on each, not 8).
+
 ## 1.0.4
 
 - The Main hand and Off hand slots now each pick the stone that fits the weapon in that hand: sharpening stones for swords, axes, daggers and polearms, weightstones for maces, staves and fist weapons. A sword main hand and a fist off hand get Dense Sharpening Stone and Dense Weightstone. Elemental Sharpening Stone fits any weapon and still comes first. The slot tooltip greys out stones that don't fit.

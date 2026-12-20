@@ -275,6 +275,8 @@ class Bar(unittest.TestCase):
         sim.fire('PLAYER_EQUIPMENT_CHANGED')
         self.assertEqual(sim.button('Main hand').item, 12404)   # Dense Sharpening Stone
         self.assertEqual(sim.button('Off hand').item, 12643)    # Dense Weightstone
+        self.assertEqual(sim.button('Main hand').count.text, 5)   # only the stones that fit, not 10
+        self.assertEqual(sim.button('Off hand').count.text, 5)
         self.assertIn('item:12643', sim.button('Off hand').attrs['macrotext'])
         self.assertIn('/use [nomod:ctrl] 17', sim.button('Off hand').attrs['macrotext'])
         sim.g.mhItem = 1004                                  # mace main hand

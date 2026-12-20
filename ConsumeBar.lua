@@ -337,7 +337,9 @@ local function paint(i)
     if not b or not slot then return end
     local have = (b.spell and true) or (b.item and itemCount(b.item) > 0)
     local total = 0
-    for _, id in ipairs(slot.items) do total = total + itemCount(id) end
+    for _, id in ipairs(slot.items) do                 -- only what fits this hand's weapon
+        if fitsWeapon(slot, id) then total = total + itemCount(id) end
+    end
     local icon
     if slot.kind == "spell" then
         icon = select(2, spellInfo(b.spell or (slot.spells or {})[1] or 0)) or QUESTION
